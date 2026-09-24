@@ -1,0 +1,9 @@
+<a class="product-tile" href="{{ product.get_absolute_url }}">
+  <div class="product-tile-media">
+    <img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">
+  </div>
+  <div class="product-tile-meta">
+    <span class="product-tile-name">{{ product.name }}</span>
+    <span class="product-tile-price">R{{ product.price }}</span>
+  </div>
+</a>

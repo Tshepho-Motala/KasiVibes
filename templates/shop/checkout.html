@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}Checkout{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <h1>Checkout</h1>
+  <p>Where must we send your stuff?</p>
+</section>
+
+<section class="section checkout-layout">
+  <form class="checkout-form" method="post" action="{% url 'shop:checkout' %}">
+    {% csrf_token %}
+    {% if errors %}
+      <ul class="form-errors">
+        {% for error in errors %}
+          <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <label>
+      Full name
+      <input type="text" name="full_name" required value="{{ form.full_name }}">
+    </label>
+    <label>
+      Email
+      <input type="email" name="email" required value="{{ form.email }}">
+    </label>
+    <label>
+      Phone
+      <input type="tel" name="phone" placeholder="e.g. 082 000 0000" value="{{ form.phone }}">
+    </label>
+    <label>
+      Delivery address
+      <textarea name="address" rows="3" required placeholder="Street, section, landmarks…">{{ form.address }}</textarea>
+    </label>
+    <div class="form-row">
+      <label>
+        City / Township
+        <input type="text" name="city" required placeholder="e.g. Daveyton" value="{{ form.city }}">
+      </label>
+      <label>
+        Postal code
+        <input type="text" name="postal_code" required placeholder="e.g. 1520" value="{{ form.postal_code }}">
+      </label>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Place order</button>
+  </form>
+
+  <aside class="checkout-summary">
+    <h2>Order summary</h2>
+    <ul>
+      {% for item in cart_items %}
+        <li>
+          <span>{{ item.name }} · {{ item.size }} × {{ item.quantity }}</span>
+          <span>R{{ item.subtotal }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+    <div class="cart-total-row">
+      <span>Total</span>
+      <strong>R{{ cart_total }}</strong>
+    </div>
+  </aside>
+</section>
+{% endblock %}

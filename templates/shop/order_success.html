@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block title %}Order confirmed{% endblock %}
+
+{% block content %}
+<section class="section success-section">
+  <h1>Order #{{ order.id }} is in</h1>
+  <p>
+    Thanks, {{ order.full_name }}. We’ll message {{ order.email }} when it’s packed.
+    Delivery around Daveyton and the East Rand is our first priority.
+  </p>
+  <p class="success-total">Total: <strong>R{{ order.total }}</strong></p>
+  <a class="btn btn-primary" href="{% url 'shop:catalog' %}">Back to the shop</a>
+</section>
+{% endblock %}

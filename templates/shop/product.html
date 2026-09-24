@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ product.name }}{% endblock %}
+
+{% block content %}
+<section class="product-detail">
+  <div class="product-detail-media">
+    <img src="{{ product.image_url }}" alt="{{ product.name }}">
+  </div>
+  <div class="product-detail-info">
+    <p class="eyebrow">{{ product.category.name }}</p>
+    <h1>{{ product.name }}</h1>
+    <p class="price">R{{ product.price }}</p>
+    <p class="desc">{{ product.description }}</p>
+
+    <div class="size-picker" role="group" aria-label="Select size">
+      {% for size in product.size_list %}
+        <button type="button" class="size-btn{% if forloop.first %} is-selected{% endif %}" data-size="{{ size }}">
+          {{ size }}
+        </button>
+      {% endfor %}
+    </div>
+
+    <div class="qty-row">
+      <label for="qty">Qty</label>
+      <input id="qty" type="number" min="1" max="{{ product.stock }}" value="1">
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-primary btn-block"
+      id="add-to-cart"
+      data-product-id="{{ product.id }}"
+    >
+      Add to basket
+    </button>
+    <p class="toast" id="add-toast" hidden>Sharp — it’s in your basket</p>
+  </div>
+</section>
+
+{% if related %}
+<section class="section">
+  <div class="section-head">
+    <h2>You might like these too</h2>
+  </div>
+  <div class="product-grid">
+    {% for product in related %}
+      {% include 'shop/partials/product_card.html' with product=product %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.getElementById('add-to-cart')?.addEventListener('click', async function () {
+    const productId = this.dataset.productId;
+    const sizeBtn = document.querySelector('.size-btn.is-selected');
+    const size = sizeBtn ? sizeBtn.dataset.size : 'M';
+    const qty = parseInt(document.getElementById('qty').value, 10) || 1;
+    await window.CartAPI.add(productId, size, qty);
+    const toast = document.getElementById('add-toast');
+    toast.hidden = false;
+    setTimeout(() => { toast.hidden = true; }, 1800);
+  });
+
+  document.querySelectorAll('.size-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('is-selected'));
+      btn.classList.add('is-selected');
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Kasi Vibes{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-media" aria-hidden="true">
+    <img
+      src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1600&q=80"
+      alt=""
+      class="hero-img"
+    >
+    <div class="hero-shade"></div>
+  </div>
+  <div class="hero-copy">
+    <p class="hero-place">Daveyton · East Rand</p>
+    <h1 class="brand-hero">Kasi Vibes</h1>
+    <p class="hero-tagline">Real township drip from home — soft cotton, loud pride, prices that make sense.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{% url 'shop:catalog' %}">Browse the shop</a>
+      <a class="btn btn-ghost" href="{% url 'shop:catalog' %}?category=tracksuits">Tracksuits</a>
+    </div>
+  </div>
+</section>
+
+<section class="section about-strip">
+  <p>
+    Kasi Vibes is a small Daveyton streetwear shop — the kind of fit you’d clock at the taxi rank,
+    outside the spaza, or walking down Eiselen Street on a Saturday. We stock hoodies, tees,
+    tracksuits and jackets for everyday kasi life.
+  </p>
+</section>
+
+<section class="section featured-section">
+  <div class="section-head">
+    <h2>Hot right now</h2>
+    <p>What people from around Ekurhuleni are grabbing.</p>
+  </div>
+  <div class="product-grid">
+    {% for product in featured %}
+      {% include 'shop/partials/product_card.html' with product=product %}
+    {% empty %}
+      <p class="empty-note">Nothing listed yet. Ask your lecturer… or run <code>python manage.py seed_products</code>.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section categories-section">
+  <div class="section-head">
+    <h2>Shop by style</h2>
+    <p>Pick what you need and we’ll sort the rest.</p>
+  </div>
+  <div class="category-row">
+    {% for category in categories %}
+      <a class="category-link" href="{% url 'shop:catalog' %}?category={{ category.slug }}">
+        {{ category.name }}
+      </a>
+    {% empty %}
+      <p class="empty-note">Categories load after seeding.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section latest-section">
+  <div class="section-head">
+    <h2>Fresh in stock</h2>
+    <p>New pieces that just landed.</p>
+  </div>
+  <div class="product-grid">
+    {% for product in latest %}
+      {% include 'shop/partials/product_card.html' with product=product %}
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

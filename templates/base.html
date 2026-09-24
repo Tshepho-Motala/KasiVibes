@@ -1,0 +1,59 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Kasi Vibes{% endblock %} | Daveyton Streetwear</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;600;700&family=Teko:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <div class="top-strip">Proudly from Daveyton · East Rand · Ekurhuleni</div>
+  <header class="site-header" id="site-header">
+    <a class="brand" href="{% url 'shop:home' %}">Kasi Vibes</a>
+    <nav class="nav" aria-label="Main">
+      <a href="{% url 'shop:catalog' %}">Shop</a>
+      <a href="{% url 'shop:catalog' %}?category=hoodies">Hoodies</a>
+      <a href="{% url 'shop:catalog' %}?category=tees">Tees</a>
+      <a href="{% url 'shop:catalog' %}?category=tracksuits">Tracksuits</a>
+    </nav>
+    <a class="cart-link" href="{% url 'shop:cart' %}" aria-label="Cart">
+      Basket <span class="cart-count" id="cart-count">{{ cart_count }}</span>
+    </a>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Open menu" type="button">
+      <span></span><span></span>
+    </button>
+  </header>
+
+  <div class="mobile-nav" id="mobile-nav" hidden>
+    <a href="{% url 'shop:catalog' %}">Shop All</a>
+    <a href="{% url 'shop:catalog' %}?category=hoodies">Hoodies</a>
+    <a href="{% url 'shop:catalog' %}?category=tees">Tees</a>
+    <a href="{% url 'shop:catalog' %}?category=tracksuits">Tracksuits</a>
+    <a href="{% url 'shop:catalog' %}?category=jackets">Jackets</a>
+    <a href="{% url 'shop:cart' %}">Basket</a>
+  </div>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">Kasi Vibes</div>
+    <p>Born in Daveyton, made for the township and beyond.</p>
+    <p>East Rand · Ekurhuleni · South Africa</p>
+    <p class="footer-meta">&copy; {% now "Y" %} Kasi Vibes — student project</p>
+  </footer>
+
+  <script>
+    window.CSRF_TOKEN = '{{ csrf_token }}';
+  </script>
+  <script src="{% static 'js/cart.js' %}"></script>
+  <script src="{% static 'js/main.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block title %}Basket{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <h1>Your basket</h1>
+  <p>Check sizes before you check out.</p>
+</section>
+
+<section class="section cart-section" id="cart-section">
+  {% if cart_items %}
+    <div class="cart-list" id="cart-list">
+      {% for item in cart_items %}
+        <article class="cart-row" data-product-id="{{ item.product_id }}" data-size="{{ item.size }}">
+          <a class="cart-thumb" href="{% url 'shop:product_detail' item.slug %}">
+            <img src="{{ item.image_url }}" alt="{{ item.name }}">
+          </a>
+          <div class="cart-info">
+            <h2><a href="{% url 'shop:product_detail' item.slug %}">{{ item.name }}</a></h2>
+            <p class="cart-meta">Size {{ item.size }} · R{{ item.price }}</p>
+            <div class="cart-controls">
+              <input
+                type="number"
+                class="cart-qty"
+                min="1"
+                value="{{ item.quantity }}"
+                aria-label="Quantity for {{ item.name }}"
+              >
+              <button type="button" class="link-btn cart-remove">Remove</button>
+            </div>
+          </div>
+          <p class="cart-subtotal">R{{ item.subtotal }}</p>
+        </article>
+      {% endfor %}
+    </div>
+    <div class="cart-summary">
+      <div class="cart-total-row">
+        <span>Total</span>
+        <strong id="cart-total">R{{ cart_total }}</strong>
+      </div>
+      <a class="btn btn-primary btn-block" href="{% url 'shop:checkout' %}">Checkout</a>
+      <a class="btn btn-ghost btn-block" href="{% url 'shop:catalog' %}">Keep shopping</a>
+    </div>
+  {% else %}
+    <div class="empty-cart">
+      <p>Your basket is empty, bra.</p>
+      <a class="btn btn-primary" href="{% url 'shop:catalog' %}">Go to the shop</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.querySelectorAll('.cart-row').forEach(row => {
+    const productId = row.dataset.productId;
+    const size = row.dataset.size;
+    const qtyInput = row.querySelector('.cart-qty');
+    const removeBtn = row.querySelector('.cart-remove');
+
+    qtyInput?.addEventListener('change', async () => {
+      const quantity = parseInt(qtyInput.value, 10) || 1;
+      await window.CartAPI.update(productId, size, quantity);
+      location.reload();
+    });
+
+    removeBtn?.addEventListener('click', async () => {
+      await window.CartAPI.remove(productId, size);
+      location.reload();
+    });
+  });
+</script>
+{% endblock %}
