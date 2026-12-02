@@ -16,6 +16,7 @@ SAMPLE_DATA = [
                     'Relaxed fit, kangaroo pocket, soft inside. Easy to wear with jeans or a tracksuit.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=800&q=80',
+                'color': 'Charcoal',
                 'sizes': 'S,M,L,XL',
                 'featured': True,
             },
@@ -27,6 +28,7 @@ SAMPLE_DATA = [
                     'hood that actually covers your ears when the wind picks up.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=800&q=80',
+                'color': 'Black',
                 'sizes': 'S,M,L,XL,XXL',
                 'featured': False,
             },
@@ -43,6 +45,7 @@ SAMPLE_DATA = [
                     'wear it to the shops — it holds up.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80',
+                'color': 'White',
                 'sizes': 'XS,S,M,L,XL',
                 'featured': True,
             },
@@ -54,6 +57,7 @@ SAMPLE_DATA = [
                     'Nothing fancy — just clean and comfortable.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=800&q=80',
+                'color': 'Black',
                 'sizes': 'S,M,L,XL',
                 'featured': False,
             },
@@ -70,6 +74,7 @@ SAMPLE_DATA = [
                     'Built for walking, waiting, and looking sorted without trying too hard.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=800&q=80',
+                'color': 'Black',
                 'sizes': 'S,M,L,XL',
                 'featured': True,
             },
@@ -81,6 +86,7 @@ SAMPLE_DATA = [
                     'fades nicely the more you wear it around the township.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1542272454315-4c01d7abdf4a?w=800&q=80',
+                'color': 'Indigo',
                 'sizes': 'S,M,L,XL,XXL',
                 'featured': False,
             },
@@ -97,6 +103,7 @@ SAMPLE_DATA = [
                     'looks sharp over a hoodie when you leave the house.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=800&q=80',
+                'color': 'Olive',
                 'sizes': 'S,M,L,XL',
                 'featured': True,
             },
@@ -108,6 +115,7 @@ SAMPLE_DATA = [
                     'the jacket you put on when you’re going somewhere that matters.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&q=80',
+                'color': 'Black',
                 'sizes': 'M,L,XL',
                 'featured': False,
             },
@@ -124,6 +132,7 @@ SAMPLE_DATA = [
                     'at the soccer field or while you wait at the rank.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1521369909029-2afed882baee?w=800&q=80',
+                'color': 'Black',
                 'sizes': 'ONE',
                 'featured': False,
             },
@@ -135,6 +144,7 @@ SAMPLE_DATA = [
                     'moving between home, school, and the shops.'
                 ),
                 'image_url': 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&q=80',
+                'color': 'Black',
                 'sizes': 'ONE',
                 'featured': False,
             },
@@ -167,6 +177,7 @@ class Command(BaseCommand):
                         'description': p['description'],
                         'price': p['price'],
                         'image_url': p['image_url'],
+                        'color': p['color'],
                         'available_sizes': p['sizes'],
                         'is_featured': p['featured'],
                         'stock': 25,

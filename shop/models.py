@@ -35,6 +35,7 @@ class Product(models.Model):
     image_url = models.URLField(
         help_text='Product image URL (Unsplash or similar)'
     )
+    color = models.CharField(max_length=80, default='Black')
     available_sizes = models.CharField(
         max_length=50,
         default='S,M,L,XL',

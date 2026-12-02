@@ -30,6 +30,9 @@ class Cart:
             }
         self.save()
 
+    def quantity(self, product_id, size):
+        return self.cart.get(self._item_key(product_id, size), {}).get('quantity', 0)
+
     def update(self, product_id, size, quantity):
         key = self._item_key(product_id, size)
         if key in self.cart:
@@ -60,7 +63,7 @@ class Cart:
             product = products.get(item['product_id'])
             if not product:
                 continue
-            price = Decimal(item['price'])
+            price = product.price
             quantity = item['quantity']
             yield {
                 'product': product,
@@ -80,8 +83,8 @@ class Cart:
     @property
     def total(self):
         return sum(
-            Decimal(item['price']) * item['quantity']
-            for item in self.cart.values()
+            (item['price'] * item['quantity'] for item in self),
+            Decimal('0'),
         )
 
     def to_dict(self):
@@ -93,6 +96,11 @@ class Cart:
                     'name': i['name'],
                     'slug': i['slug'],
                     'image_url': i['image_url'],
+                    'category': i['product'].category.name,
+                    'color': i['product'].color,
+                    'sizes': i['product'].size_list(),
+                    'inventory': i['product'].stock,
+                    'badge': 'Featured' if i['product'].is_featured else None,
                     'size': i['size'],
                     'quantity': i['quantity'],
                     'price': str(i['price']),

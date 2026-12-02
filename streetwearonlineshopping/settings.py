@@ -7,6 +7,10 @@ SECRET_KEY = 'django-insecure-cw*5t$yt8q^7%#x$k8rv=uz2ct%-tr(q%=cz50^+@&4gq=y7q7
 DEBUG = True
 
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
+CSRF_TRUSTED_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -67,7 +71,8 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
 MEDIA_URL = 'media/'
