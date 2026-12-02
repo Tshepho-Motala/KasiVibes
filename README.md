@@ -46,4 +46,6 @@ python manage.py collectstatic
 ```
 
 The Django root page serves the built React app when the build is present.
-Orders are saved as pending; payment processing is not configured.
+Checkout includes a simulated payment confirmation only. No card details are
+collected, no payment provider is contacted, and no money is charged. Orders
+remain pending for fulfillment.

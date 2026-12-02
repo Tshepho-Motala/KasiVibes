@@ -188,6 +188,11 @@ def order_create_api(request):
     data = _read_json_object(request)
     if data is None:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    if data.get('payment_mode') != 'demo':
+        return JsonResponse(
+            {'error': 'Only simulated demo payments are available; no real charge is made.'},
+            status=400,
+        )
 
     fields = ('full_name', 'email', 'address', 'city', 'postal_code')
     details = {
@@ -244,6 +249,7 @@ def order_create_api(request):
             **details,
             total=total,
             status='pending',
+            payment_status='simulated',
         )
         for item in items:
             product = products[item['product_id']]
@@ -266,6 +272,7 @@ def order_create_api(request):
             'date': order.created_at.strftime('%b %d, %Y'),
             'total': str(order.total),
             'status': 'Processing',
+            'payment_status': order.payment_status,
             'customer': order.full_name,
             'items': sum(item['quantity'] for item in items),
         },

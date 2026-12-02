@@ -57,11 +57,15 @@ class StorefrontApiTests(TestCase):
             'address': '1 Main Street',
             'city': 'Daveyton',
             'postal_code': '1520',
+            'payment_mode': 'demo',
         })
 
         self.assertEqual(response.status_code, 201)
         order = Order.objects.get()
         self.assertEqual(order.total, 398)
+        self.assertEqual(order.status, 'pending')
+        self.assertEqual(order.payment_status, 'simulated')
+        self.assertEqual(response.json()['order']['payment_status'], 'simulated')
         self.assertEqual(OrderItem.objects.get(order=order).quantity, 2)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 3)
@@ -82,9 +86,29 @@ class StorefrontApiTests(TestCase):
             'address': '1 Main Street',
             'city': 'Daveyton',
             'postal_code': '1520',
+            'payment_mode': 'demo',
         })
 
         self.assertEqual(response.status_code, 409)
+        self.assertFalse(Order.objects.exists())
+
+    def test_checkout_rejects_non_demo_payment_mode(self):
+        payload = {
+            'full_name': 'Test Customer',
+            'email': 'customer@example.com',
+            'address': '1 Main Street',
+            'city': 'Daveyton',
+            'postal_code': '1520',
+        }
+
+        for payment_mode in (None, 'card'):
+            with self.subTest(payment_mode=payment_mode):
+                request_data = dict(payload)
+                if payment_mode is not None:
+                    request_data['payment_mode'] = payment_mode
+                response = self.post_json('/api/orders/', request_data)
+                self.assertEqual(response.status_code, 400)
+
         self.assertFalse(Order.objects.exists())
 
     def test_cart_uses_current_product_price(self):

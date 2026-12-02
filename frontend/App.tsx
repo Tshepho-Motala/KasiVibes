@@ -7,6 +7,7 @@ import {
   fetchProducts,
   updateCartItem,
   type CartItem,
+  type OrderPayload,
 } from "./api";
 
 const priceRanges = ["Any price", "Under R 100", "R 100–R 175", "R 175+"];
@@ -60,6 +61,8 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [checkout, setCheckout] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState<"delivery" | "payment">("delivery");
+  const [checkoutDetails, setCheckoutDetails] = useState<OrderPayload | null>(null);
   const [favorites, setFavorites] = useState<number[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [notice, setNotice] = useState("");
@@ -143,6 +146,26 @@ export default function App() {
       setCart(await fetchCart());
     } catch (error) {
       showNotice(error instanceof Error ? error.message : "Could not update your cart.");
+    }
+  };
+
+  const simulatePayment = async () => {
+    if (!checkoutDetails) return;
+    setIsCheckingOut(true);
+    try {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 700));
+      const order = await createOrder(checkoutDetails);
+      setOrders((current) => [order, ...current]);
+      setCart([]);
+      setCheckout(false);
+      setCheckoutStep("delivery");
+      setCheckoutDetails(null);
+      setCartOpen(false);
+      showNotice(`Demo payment complete — no charge. ${order.id} is pending.`);
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : "Could not complete the demo payment.");
+    } finally {
+      setIsCheckingOut(false);
     }
   };
 
@@ -425,7 +448,7 @@ export default function App() {
           </div>
           <div className="flex flex-col justify-between gap-3 pt-6 text-[10px] font-semibold uppercase tracking-[0.12em] text-black/45 sm:flex-row">
             <p>© 2025 Kasi Vibes. All rights reserved.</p>
-            <p>Orders saved to Django / Payments not processed</p>
+            <p>Demo payment simulation only / No real charges</p>
           </div>
         </div>
       </footer>
@@ -453,15 +476,14 @@ export default function App() {
               <h2 className="font-display text-3xl font-black uppercase tracking-[-0.04em]">
                 {checkout ? "Checkout" : `Your bag (${cartCount})`}
               </h2>
-              <button onClick={() => { setCartOpen(false); setCheckout(false); }} aria-label="Close cart"><Icon name="close" /></button>
+              <button onClick={() => { setCartOpen(false); setCheckout(false); setCheckoutStep("delivery"); setCheckoutDetails(null); }} aria-label="Close cart"><Icon name="close" /></button>
             </div>
             {checkout ? (
-              <form className="mt-8 flex flex-1 flex-col" onSubmit={async (event) => {
-                event.preventDefault();
-                setIsCheckingOut(true);
-                const formData = new FormData(event.currentTarget);
-                try {
-                  const order = await createOrder({
+              checkoutStep === "delivery" ? (
+                <form className="mt-8 flex flex-1 flex-col" onSubmit={(event) => {
+                  event.preventDefault();
+                  const formData = new FormData(event.currentTarget);
+                  setCheckoutDetails({
                     full_name: String(formData.get("full_name") ?? ""),
                     email: String(formData.get("email") ?? ""),
                     phone: String(formData.get("phone") ?? ""),
@@ -469,37 +491,54 @@ export default function App() {
                     city: String(formData.get("city") ?? ""),
                     postal_code: String(formData.get("postal_code") ?? ""),
                   });
-                  setOrders((current) => [order, ...current]);
-                  setCart([]);
-                  setCheckout(false);
-                  setCartOpen(false);
-                  showNotice("Order received — thank you");
-                } catch (error) {
-                  showNotice(error instanceof Error ? error.message : "Could not place your order.");
-                } finally {
-                  setIsCheckingOut(false);
-                }
-              }}>
-                <p className="mb-6 text-sm leading-6 text-black/55">Enter your delivery details. Your order will be saved as pending; payment is not processed here.</p>
-                <div className="space-y-4">
-                  {[
-                    { label: "Full name", name: "full_name", type: "text", required: true },
-                    { label: "Email address", name: "email", type: "email", required: true },
-                    { label: "Phone (optional)", name: "phone", type: "tel", required: false },
-                    { label: "Street address", name: "address", type: "text", required: true },
-                    { label: "City", name: "city", type: "text", required: true },
-                    { label: "Postal code", name: "postal_code", type: "text", required: true },
-                  ].map((field) => (
-                    <label key={field.name} className="block">
-                      <span className="mb-2 block text-[10px] font-bold uppercase tracking-[0.15em]">{field.label}</span>
-                      <input name={field.name} required={field.required} type={field.type} className="w-full border border-black/20 bg-transparent px-4 py-3.5 outline-none transition focus:border-black" />
-                    </label>
-                  ))}
+                  setCheckoutStep("payment");
+                }}>
+                  <p className="mb-6 text-sm leading-6 text-black/55">Enter your delivery details, then continue to the simulated payment step. Nothing will be charged.</p>
+                  <div className="space-y-4">
+                    {[
+                      { label: "Full name", name: "full_name", type: "text", required: true },
+                      { label: "Email address", name: "email", type: "email", required: true },
+                      { label: "Phone (optional)", name: "phone", type: "tel", required: false },
+                      { label: "Street address", name: "address", type: "text", required: true },
+                      { label: "City", name: "city", type: "text", required: true },
+                      { label: "Postal code", name: "postal_code", type: "text", required: true },
+                    ].map((field) => (
+                      <label key={field.name} className="block">
+                        <span className="mb-2 block text-[10px] font-bold uppercase tracking-[0.15em]">{field.label}</span>
+                        <input name={field.name} required={field.required} type={field.type} className="w-full border border-black/20 bg-transparent px-4 py-3.5 outline-none transition focus:border-black" />
+                      </label>
+                    ))}
+                  </div>
+                  <button className="mt-auto w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white hover:bg-[#d8ff3e] hover:text-black">
+                    Continue to demo payment — {formatRand(subtotal)}
+                  </button>
+                </form>
+              ) : (
+                <div className="mt-8 flex flex-1 flex-col">
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-black/45">Payment / Prototype</p>
+                  <h3 className="font-display mt-2 text-3xl font-black uppercase">Demo checkout</h3>
+                  <div className="mt-6 border border-[#8da31a] bg-[#d8ff3e]/30 p-4" role="note">
+                    <p className="text-xs font-black uppercase tracking-[0.12em]">Simulated payment only</p>
+                    <p className="mt-2 text-sm leading-6 text-black/65">
+                      No card details are requested or stored. This demo does not contact a payment provider or charge money.
+                    </p>
+                  </div>
+                  <div className="mt-6 border-y border-black/15 py-5 text-sm">
+                    <div className="flex justify-between"><span>Delivering to</span><strong>{checkoutDetails?.full_name}</strong></div>
+                    <p className="mt-2 text-black/55">{checkoutDetails?.address}, {checkoutDetails?.city} {checkoutDetails?.postal_code}</p>
+                    <p className="mt-1 text-black/55">{checkoutDetails?.email}</p>
+                    <div className="mt-5 flex justify-between border-t border-black/10 pt-4">
+                      <span>Order total</span><strong>{formatRand(subtotal)}</strong>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setCheckoutStep("delivery")} className="mt-5 text-xs font-bold uppercase tracking-[0.14em] underline">
+                    Back to delivery details
+                  </button>
+                  <button type="button" disabled={isCheckingOut} onClick={() => void simulatePayment()} className="mt-auto w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white hover:bg-[#d8ff3e] hover:text-black disabled:opacity-50">
+                    {isCheckingOut ? "Simulating payment…" : `Simulate payment — ${formatRand(subtotal)}`}
+                  </button>
                 </div>
-                <button disabled={isCheckingOut} className="mt-auto w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white hover:bg-[#d8ff3e] hover:text-black disabled:opacity-50">
-                  {isCheckingOut ? "Saving order…" : `Place order — ${formatRand(subtotal)}`}
-                </button>
-              </form>
+              )
             ) : cart.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center text-center">
                 <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-black/15"><Icon name="bag" size={26} /></span>
@@ -533,7 +572,7 @@ export default function App() {
                 <div className="border-t border-black/15 pt-5">
                   <div className="mb-2 flex justify-between text-sm"><span>Subtotal</span><strong>{formatRand(subtotal)}</strong></div>
                   <p className="mb-5 text-[11px] text-black/50">Shipping and taxes calculated at checkout.</p>
-                  <button onClick={() => setCheckout(true)} className="w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-[#d8ff3e] hover:text-black">
+                  <button onClick={() => { setCheckout(true); setCheckoutStep("delivery"); }} className="w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-[#d8ff3e] hover:text-black">
                     Continue to checkout
                   </button>
                 </div>

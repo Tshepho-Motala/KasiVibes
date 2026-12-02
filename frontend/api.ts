@@ -23,7 +23,7 @@ type CartResponse = {
   total: string;
 };
 
-type OrderPayload = {
+export type OrderPayload = {
   full_name: string;
   email: string;
   phone: string;
@@ -137,9 +137,18 @@ export function updateCartItem(
 }
 
 export async function createOrder(details: OrderPayload): Promise<Order> {
-  const response = await request<{ order: Omit<Order, "total"> & { total: string } }>("/api/orders/", {
+  const response = await request<{
+    order: Omit<Order, "total" | "paymentStatus"> & {
+      total: string;
+      payment_status: "simulated";
+    };
+  }>("/api/orders/", {
     method: "POST",
-    body: JSON.stringify(details),
+    body: JSON.stringify({ ...details, payment_mode: "demo" }),
   });
-  return { ...response.order, total: Number(response.order.total) };
+  return {
+    ...response.order,
+    total: Number(response.order.total),
+    paymentStatus: response.order.payment_status,
+  };
 }

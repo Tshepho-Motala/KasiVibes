@@ -19,6 +19,7 @@ export type Order = {
   status: "Processing" | "Packed" | "Shipped" | "Delivered";
   customer: string;
   items: number;
+  paymentStatus?: "unpaid" | "simulated";
 };
 
 export type User = {
