@@ -471,8 +471,8 @@ export default function App() {
 
       {cartOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm" onMouseDown={() => setCartOpen(false)}>
-          <aside className="flex h-full w-full max-w-md flex-col bg-[#f2f1ed] p-6 sm:p-8" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-black/15 pb-5">
+          <aside className="flex h-full min-h-0 w-full max-w-md flex-col overflow-hidden bg-[#f2f1ed] p-6 sm:p-8" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="flex shrink-0 items-center justify-between border-b border-black/15 pb-5">
               <h2 className="font-display text-3xl font-black uppercase tracking-[-0.04em]">
                 {checkout ? "Checkout" : `Your bag (${cartCount})`}
               </h2>
@@ -480,7 +480,7 @@ export default function App() {
             </div>
             {checkout ? (
               checkoutStep === "delivery" ? (
-                <form className="mt-8 flex flex-1 flex-col" onSubmit={(event) => {
+                <form className="mt-8 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain" onSubmit={(event) => {
                   event.preventDefault();
                   const formData = new FormData(event.currentTarget);
                   setCheckoutDetails({
@@ -514,7 +514,7 @@ export default function App() {
                   </button>
                 </form>
               ) : (
-                <div className="mt-8 flex flex-1 flex-col">
+                <div className="mt-8 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                   <p className="text-[10px] font-black uppercase tracking-[0.2em] text-black/45">Payment / Prototype</p>
                   <h3 className="font-display mt-2 text-3xl font-black uppercase">Demo checkout</h3>
                   <div className="mt-6 border border-[#8da31a] bg-[#d8ff3e]/30 p-4" role="note">
