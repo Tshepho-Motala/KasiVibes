@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
@@ -58,6 +59,19 @@ class Product(models.Model):
         return [s.strip() for s in self.available_sizes.split(',') if s.strip()]
 
 
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        related_name='customer_profile',
+        on_delete=models.CASCADE,
+    )
+    phone = models.CharField(max_length=30, blank=True)
+    address = models.TextField(blank=True)
+
+    def __str__(self):
+        return f'Profile for {self.user}'
+
+
 class Order(models.Model):
     STATUS_CHOICES = [
         ('pending', 'Pending'),
@@ -76,6 +90,13 @@ class Order(models.Model):
     address = models.TextField()
     city = models.CharField(max_length=100)
     postal_code = models.CharField(max_length=20)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name='shop_orders',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     payment_status = models.CharField(
         max_length=20,

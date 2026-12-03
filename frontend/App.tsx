@@ -6,6 +6,7 @@ import {
   fetchCart,
   fetchProducts,
   updateCartItem,
+  fetchAccount,
   type CartItem,
   type OrderPayload,
 } from "./api";
@@ -72,6 +73,8 @@ export default function App() {
   const [portal, setPortal] = useState<"account" | "admin" | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [accountLoading, setAccountLoading] = useState(true);
+  const [accountLoadError, setAccountLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -97,6 +100,28 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void fetchAccount()
+      .then((account) => {
+        if (active) {
+          setUser(account.user);
+          setOrders(account.orders);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setAccountLoadError(error instanceof Error ? error.message : "Could not restore your account.");
+        }
+      })
+      .finally(() => {
+        if (active) setAccountLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const categories = ["All", ...new Set(products.map((product) => product.category))];
 
   const filteredProducts = useMemo(
@@ -117,6 +142,14 @@ export default function App() {
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
+  const checkoutDefaults: Record<string, string> = {
+    full_name: user?.name ?? "",
+    email: user?.email ?? "",
+    phone: user?.phone ?? "",
+    address: user?.address ?? "",
+    city: "",
+    postal_code: "",
+  };
 
   const showNotice = (message: string) => {
     setNotice(message);
@@ -505,7 +538,7 @@ export default function App() {
                     ].map((field) => (
                       <label key={field.name} className="block">
                         <span className="mb-2 block text-[10px] font-bold uppercase tracking-[0.15em]">{field.label}</span>
-                        <input name={field.name} required={field.required} type={field.type} className="w-full border border-black/20 bg-transparent px-4 py-3.5 outline-none transition focus:border-black" />
+                        <input name={field.name} required={field.required} type={field.type} defaultValue={checkoutDefaults[field.name]} className="w-full border border-black/20 bg-transparent px-4 py-3.5 outline-none transition focus:border-black" />
                       </label>
                     ))}
                   </div>
@@ -593,6 +626,8 @@ export default function App() {
           onClose={() => setPortal(null)}
           user={user}
           setUser={setUser}
+          accountLoading={accountLoading}
+          accountLoadError={accountLoadError}
           products={products}
           setProducts={setProducts}
           orders={orders}

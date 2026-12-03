@@ -1,4 +1,28 @@
-import type { Order, Product } from "./ControlCenter";
+import type { Order, Product, User } from "./ControlCenter";
+
+type ApiOrder = Omit<Order, "total" | "paymentStatus"> & {
+  total: string;
+  payment_status: "unpaid" | "simulated";
+};
+
+type ApiUser = Omit<User, "memberSince"> & {
+  member_since: string;
+};
+
+type AccountResponse = {
+  user: ApiUser | null;
+  orders: ApiOrder[];
+};
+
+type AuthenticatedAccountResponse = {
+  user: ApiUser;
+  orders: ApiOrder[];
+};
+
+export type AccountSession = {
+  user: User | null;
+  orders: Order[];
+};
 
 export type CartItem = Product & {
   quantity: number;
@@ -31,6 +55,28 @@ export type OrderPayload = {
   city: string;
   postal_code: string;
 };
+
+function mapOrder(order: ApiOrder): Order {
+  return {
+    ...order,
+    total: Number(order.total),
+    paymentStatus: order.payment_status,
+  };
+}
+
+function mapUser(user: ApiUser): User {
+  return {
+    ...user,
+    memberSince: user.member_since,
+  };
+}
+
+function mapAccount(response: AccountResponse): AccountSession {
+  return {
+    user: response.user ? mapUser(response.user) : null,
+    orders: response.orders.map(mapOrder),
+  };
+}
 
 function csrfToken(): string {
   const token = document.cookie
@@ -137,18 +183,56 @@ export function updateCartItem(
 }
 
 export async function createOrder(details: OrderPayload): Promise<Order> {
-  const response = await request<{
-    order: Omit<Order, "total" | "paymentStatus"> & {
-      total: string;
-      payment_status: "simulated";
-    };
-  }>("/api/orders/", {
+  const response = await request<{ order: ApiOrder }>("/api/orders/", {
     method: "POST",
     body: JSON.stringify({ ...details, payment_mode: "demo" }),
   });
-  return {
-    ...response.order,
-    total: Number(response.order.total),
-    paymentStatus: response.order.payment_status,
-  };
+  return mapOrder(response.order);
+}
+
+export async function fetchAccount(): Promise<AccountSession> {
+  return mapAccount(await request<AccountResponse>("/api/account/"));
+}
+
+export async function registerAccount(details: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<AccountSession> {
+  const response = await request<AuthenticatedAccountResponse>("/api/account/register/", {
+    method: "POST",
+    body: JSON.stringify(details),
+  });
+  return mapAccount(response);
+}
+
+export async function loginAccount(details: {
+  email: string;
+  password: string;
+}): Promise<AccountSession> {
+  const response = await request<AuthenticatedAccountResponse>("/api/account/login/", {
+    method: "POST",
+    body: JSON.stringify(details),
+  });
+  return mapAccount(response);
+}
+
+export async function updateAccountProfile(details: {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+}): Promise<AccountSession> {
+  const response = await request<AuthenticatedAccountResponse>("/api/account/profile/", {
+    method: "POST",
+    body: JSON.stringify(details),
+  });
+  return mapAccount(response);
+}
+
+export async function logoutAccount(): Promise<void> {
+  await request<{ ok: boolean }>("/api/account/logout/", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 }

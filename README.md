@@ -31,6 +31,11 @@ Open the Vite URL printed in the terminal (usually `http://localhost:5173`).
 Vite proxies `/api/` and `/admin/` to Django, so the storefront uses Django's
 session cart and database catalog.
 
+Customers can register or sign in with an email and password from the account
+screen. Profiles and authenticated order history are stored by Django; guest
+checkout remains available. Passwords use Django's configured validators and
+password hashing.
+
 Create an administrator with `python manage.py createsuperuser`, then sign in
 at `http://localhost:5173/admin/`.
 

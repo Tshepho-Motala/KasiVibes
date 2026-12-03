@@ -3,16 +3,211 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .cart import Cart
-from .models import Category, Order, OrderItem, Product
+from .models import Category, CustomerProfile, Order, OrderItem, Product
+
+
+def _account_order_data(order):
+    status = {
+        'pending': 'Processing',
+        'paid': 'Processing',
+        'shipped': 'Shipped',
+        'cancelled': 'Cancelled',
+    }.get(order.status, 'Processing')
+    return {
+        'id': f'#KV-{order.pk}',
+        'date': order.created_at.strftime('%b %d, %Y'),
+        'total': str(order.total),
+        'status': status,
+        'payment_status': order.payment_status,
+        'customer': order.full_name,
+        'items': sum(item.quantity for item in order.items.all()),
+    }
+
+
+def _account_data(user):
+    profile, _ = CustomerProfile.objects.get_or_create(user=user)
+    orders = Order.objects.filter(user=user).prefetch_related('items')
+    full_name = user.get_full_name().strip() or user.email or user.get_username()
+    return {
+        'user': {
+            'name': full_name,
+            'email': user.email,
+            'role': 'admin' if user.is_staff else 'customer',
+            'member_since': user.date_joined.strftime('%Y'),
+            'phone': profile.phone,
+            'address': profile.address,
+        },
+        'orders': [_account_order_data(order) for order in orders],
+    }
+
+
+def _request_string(data, key):
+    value = data.get(key, '')
+    return value.strip() if isinstance(value, str) else ''
+
+
+@require_GET
+@ensure_csrf_cookie
+def account_api(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'user': None, 'orders': []})
+    return JsonResponse(_account_data(request.user))
+
+
+@require_POST
+def account_register_api(request):
+    data = _read_json_object(request)
+    if data is None:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    full_name = _request_string(data, 'name')
+    email = _request_string(data, 'email').lower()
+    password = data.get('password')
+    errors = {}
+    if not full_name:
+        errors['name'] = 'Enter your full name.'
+    elif len(full_name) > 150:
+        errors['name'] = 'Name must be 150 characters or fewer.'
+    if not email:
+        errors['email'] = 'Enter your email address.'
+    else:
+        try:
+            validate_email(email)
+        except ValidationError:
+            errors['email'] = 'Enter a valid email address.'
+        if len(email) > 150:
+            errors['email'] = 'Email address must be 150 characters or fewer.'
+        if get_user_model().objects.filter(
+            Q(email__iexact=email) | Q(username__iexact=email)
+        ).exists():
+            errors['email'] = 'An account with this email already exists.'
+    if not isinstance(password, str) or not password:
+        errors['password'] = 'Enter a password.'
+    if errors:
+        return JsonResponse({'errors': errors}, status=400)
+
+    first_name, _, last_name = full_name.partition(' ')
+    User = get_user_model()
+    candidate = User(
+        username=email,
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+    )
+    try:
+        validate_password(password, user=candidate)
+    except ValidationError as error:
+        return JsonResponse({'errors': {'password': error.messages}}, status=400)
+
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=email,
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+                password=password,
+            )
+            CustomerProfile.objects.create(user=user)
+    except IntegrityError:
+        return JsonResponse(
+            {'errors': {'email': 'An account with this email already exists.'}},
+            status=400,
+        )
+    login(request, user)
+    return JsonResponse(_account_data(user), status=201)
+
+
+@require_POST
+def account_login_api(request):
+    data = _read_json_object(request)
+    if data is None:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    email = _request_string(data, 'email').lower()
+    password = data.get('password')
+    if not email or not isinstance(password, str) or not password:
+        return JsonResponse({'error': 'Enter your email address and password.'}, status=400)
+
+    user_record = get_user_model().objects.filter(email__iexact=email).first()
+    user = None
+    if user_record is not None:
+        user = authenticate(
+            request,
+            username=user_record.get_username(),
+            password=password,
+        )
+    if user is None:
+        return JsonResponse({'error': 'Email or password is incorrect.'}, status=400)
+
+    CustomerProfile.objects.get_or_create(user=user)
+    login(request, user)
+    return JsonResponse(_account_data(user))
+
+
+@require_POST
+def account_logout_api(request):
+    logout(request)
+    return JsonResponse({'ok': True})
+
+
+@require_POST
+def account_profile_api(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Sign in to update your profile.'}, status=401)
+
+    data = _read_json_object(request)
+    if data is None:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    full_name = _request_string(data, 'name')
+    email = _request_string(data, 'email').lower()
+    phone = _request_string(data, 'phone')
+    address = _request_string(data, 'address')
+    errors = {}
+    if not full_name:
+        errors['name'] = 'Enter your full name.'
+    elif len(full_name) > 150:
+        errors['name'] = 'Name must be 150 characters or fewer.'
+    if not email:
+        errors['email'] = 'Enter your email address.'
+    else:
+        try:
+            validate_email(email)
+        except ValidationError:
+            errors['email'] = 'Enter a valid email address.'
+        if len(email) > 150:
+            errors['email'] = 'Email address must be 150 characters or fewer.'
+        if get_user_model().objects.filter(email__iexact=email).exclude(
+            pk=request.user.pk
+        ).exists():
+            errors['email'] = 'An account with this email already exists.'
+    if len(phone) > 30:
+        errors['phone'] = 'Phone number must be 30 characters or fewer.'
+    if errors:
+        return JsonResponse({'errors': errors}, status=400)
+
+    first_name, _, last_name = full_name.partition(' ')
+    user = request.user
+    user.first_name = first_name
+    user.last_name = last_name
+    user.email = email
+    user.save(update_fields=['first_name', 'last_name', 'email'])
+    profile, _ = CustomerProfile.objects.get_or_create(user=user)
+    profile.phone = phone
+    profile.address = address
+    profile.save(update_fields=['phone', 'address'])
+    return JsonResponse(_account_data(user))
 
 
 def home(request):
@@ -247,6 +442,7 @@ def order_create_api(request):
         )
         order = Order.objects.create(
             **details,
+            user=request.user if request.user.is_authenticated else None,
             total=total,
             status='pending',
             payment_status='simulated',
@@ -320,6 +516,7 @@ def checkout(request):
             address=address,
             city=city,
             postal_code=postal_code,
+            user=request.user if request.user.is_authenticated else None,
             total=cart.total or Decimal('0'),
             status='pending',
         )
