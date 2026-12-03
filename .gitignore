@@ -11,6 +11,9 @@ env/
 media/
 staticfiles/
 *.log
+.env
+.env.*
+!.env.example
 
 # React / Vite
 node_modules

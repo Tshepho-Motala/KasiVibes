@@ -1,8 +1,9 @@
 import type { Order, Product, User } from "./ControlCenter";
 
-type ApiOrder = Omit<Order, "total" | "paymentStatus"> & {
+type ApiOrder = Omit<Order, "total" | "paymentStatus" | "lineItems"> & {
   total: string;
-  payment_status: "unpaid" | "simulated";
+  payment_status: "unpaid" | "pending" | "paid" | "simulated";
+  line_items: Order["lineItems"];
 };
 
 type ApiUser = Omit<User, "memberSince"> & {
@@ -12,11 +13,18 @@ type ApiUser = Omit<User, "memberSince"> & {
 type AccountResponse = {
   user: ApiUser | null;
   orders: ApiOrder[];
+  order_count: number;
 };
 
 type AuthenticatedAccountResponse = {
   user: ApiUser;
   orders: ApiOrder[];
+  order_count: number;
+};
+
+type PayFastPayment = {
+  url: string;
+  fields: Record<string, string>;
 };
 
 export type AccountSession = {
@@ -61,6 +69,7 @@ function mapOrder(order: ApiOrder): Order {
     ...order,
     total: Number(order.total),
     paymentStatus: order.payment_status,
+    lineItems: order.line_items,
   };
 }
 
@@ -182,12 +191,14 @@ export function updateCartItem(
   });
 }
 
-export async function createOrder(details: OrderPayload): Promise<Order> {
-  const response = await request<{ order: ApiOrder }>("/api/orders/", {
+export async function createOrder(
+  details: OrderPayload,
+): Promise<{ order: Order; payment: PayFastPayment }> {
+  const response = await request<{ order: ApiOrder; payment: PayFastPayment }>("/api/orders/", {
     method: "POST",
-    body: JSON.stringify({ ...details, payment_mode: "demo" }),
+    body: JSON.stringify(details),
   });
-  return mapOrder(response.order);
+  return { order: mapOrder(response.order), payment: response.payment };
 }
 
 export async function fetchAccount(): Promise<AccountSession> {

@@ -81,6 +81,8 @@ class Order(models.Model):
     ]
     PAYMENT_STATUS_CHOICES = [
         ('unpaid', 'Unpaid'),
+        ('pending', 'Pending'),
+        ('paid', 'Paid'),
         ('simulated', 'Simulated (demo only)'),
     ]
 
@@ -103,6 +105,7 @@ class Order(models.Model):
         choices=PAYMENT_STATUS_CHOICES,
         default='unpaid',
     )
+    confirmation_email_sent = models.BooleanField(default=False)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -110,7 +113,11 @@ class Order(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f'Order #{self.pk} — {self.full_name}'
+        return f'Order #{self.order_number} — {self.full_name}'
+
+    @property
+    def order_number(self):
+        return f'KV-{self.pk:08d}' if self.pk else ''
 
 
 class OrderItem(models.Model):

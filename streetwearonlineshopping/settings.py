@@ -1,16 +1,33 @@
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-cw*5t$yt8q^7%#x$k8rv=uz2ct%-tr(q%=cz50^+@&4gq=y7q7'
+DEBUG = os.getenv('DJANGO_DEBUG', 'true').lower() == 'true'
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise RuntimeError('DJANGO_SECRET_KEY must be configured when DEBUG is false.')
+    SECRET_KEY = 'django-insecure-cw*5t$yt8q^7%#x$k8rv=uz2ct%-tr(q%=cz50^+@&4gq=y7q7'
 
-DEBUG = True
-
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
-CSRF_TRUSTED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv(
+        'DJANGO_ALLOWED_HOSTS',
+        'localhost,127.0.0.1,testserver',
+    ).split(',')
+    if host.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        'DJANGO_CSRF_TRUSTED_ORIGINS',
+        'http://localhost:5173,http://127.0.0.1:5173',
+    ).split(',')
+    if origin.strip()
+]
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -80,8 +97,37 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+SITE_URL = os.getenv('SITE_URL', 'http://127.0.0.1:8000').rstrip('/')
+PAYFAST_SANDBOX = os.getenv('PAYFAST_SANDBOX', 'true').lower() == 'true'
+if not PAYFAST_SANDBOX and DEBUG:
+    raise RuntimeError('Live PayFast payments require DJANGO_DEBUG=false.')
+PAYFAST_MERCHANT_ID = os.getenv('PAYFAST_MERCHANT_ID', '')
+PAYFAST_MERCHANT_KEY = os.getenv('PAYFAST_MERCHANT_KEY', '')
+PAYFAST_PASSPHRASE = os.getenv('PAYFAST_PASSPHRASE', '')
+PAYFAST_PROCESS_URL = (
+    'https://sandbox.payfast.co.za/eng/process'
+    if PAYFAST_SANDBOX
+    else 'https://www.payfast.co.za/eng/process'
+)
+PAYFAST_VALIDATE_URL = (
+    'https://sandbox.payfast.co.za/eng/query/validate'
+    if PAYFAST_SANDBOX
+    else 'https://www.payfast.co.za/eng/query/validate'
+)
+PAYFAST_RETURN_URL = os.getenv('PAYFAST_RETURN_URL', f'{SITE_URL}/')
+PAYFAST_CANCEL_URL = os.getenv('PAYFAST_CANCEL_URL', f'{SITE_URL}/')
+PAYFAST_NOTIFY_URL = os.getenv(
+    'PAYFAST_NOTIFY_URL',
+    f'{SITE_URL}/api/payments/payfast/itn/',
+)
+
+EMAIL_BACKEND = os.getenv(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend',
+)
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'orders@kasivibes.local')
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'true').lower() == 'true'

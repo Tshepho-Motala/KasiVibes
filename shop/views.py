@@ -1,21 +1,35 @@
 import json
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .cart import Cart
 from .models import Category, CustomerProfile, Order, OrderItem, Product
+from .payments import (
+    PayFastConfigurationError,
+    PayFastValidationUnavailable,
+    create_payfast_fields,
+    payfast_is_configured,
+    validate_payfast_itn,
+)
+
+
+class CheckoutError(Exception):
+    def __init__(self, message, status):
+        self.message = message
+        self.status = status
 
 
 def _account_order_data(order):
@@ -25,20 +39,34 @@ def _account_order_data(order):
         'shipped': 'Shipped',
         'cancelled': 'Cancelled',
     }.get(order.status, 'Processing')
+    line_items = [
+        {
+            'name': item.product.name,
+            'size': item.size,
+            'quantity': item.quantity,
+            'price': str(item.price),
+            'subtotal': str(item.subtotal),
+        }
+        for item in order.items.all()
+    ]
     return {
-        'id': f'#KV-{order.pk}',
+        'id': f'#{order.order_number}',
         'date': order.created_at.strftime('%b %d, %Y'),
         'total': str(order.total),
         'status': status,
         'payment_status': order.payment_status,
         'customer': order.full_name,
-        'items': sum(item.quantity for item in order.items.all()),
+        'items': sum(item['quantity'] for item in line_items),
+        'line_items': line_items,
     }
 
 
 def _account_data(user):
     profile, _ = CustomerProfile.objects.get_or_create(user=user)
-    orders = Order.objects.filter(user=user).prefetch_related('items')
+    orders = list(
+        Order.objects.filter(Q(user=user) | Q(email__iexact=user.email))
+        .prefetch_related('items__product')
+    )
     full_name = user.get_full_name().strip() or user.email or user.get_username()
     return {
         'user': {
@@ -50,6 +78,7 @@ def _account_data(user):
             'address': profile.address,
         },
         'orders': [_account_order_data(order) for order in orders],
+        'order_count': len(orders),
     }
 
 
@@ -62,7 +91,7 @@ def _request_string(data, key):
 @ensure_csrf_cookie
 def account_api(request):
     if not request.user.is_authenticated:
-        return JsonResponse({'user': None, 'orders': []})
+        return JsonResponse({'user': None, 'orders': [], 'order_count': 0})
     return JsonResponse(_account_data(request.user))
 
 
@@ -378,16 +407,76 @@ def cart_remove(request):
     return JsonResponse(cart.to_dict())
 
 
+def _create_order_from_cart(request, details):
+    if not payfast_is_configured():
+        raise CheckoutError(
+            'PayFast requires merchant credentials and HTTPS return, cancel, and notification URLs.',
+            503,
+        )
+
+    cart = Cart(request)
+    items = list(cart)
+    if not items:
+        raise CheckoutError('Your cart is empty', 400)
+
+    requested_by_product = {}
+    for item in items:
+        requested_by_product[item['product_id']] = (
+            requested_by_product.get(item['product_id'], 0) + item['quantity']
+        )
+
+    with transaction.atomic():
+        products = Product.objects.select_for_update().filter(
+            pk__in=requested_by_product
+        ).in_bulk()
+        if len(products) != len(requested_by_product):
+            raise CheckoutError('A cart product is no longer available', 409)
+        for product_id, quantity in requested_by_product.items():
+            if products[product_id].stock < quantity:
+                raise CheckoutError(
+                    f'{products[product_id].name} does not have enough stock',
+                    409,
+                )
+
+        total = sum(
+            (products[item['product_id']].price * item['quantity'] for item in items),
+            Decimal('0'),
+        )
+        order = Order.objects.create(
+            **details,
+            user=request.user if request.user.is_authenticated else None,
+            total=total,
+            status='pending',
+            payment_status='pending',
+        )
+        for item in items:
+            product = products[item['product_id']]
+            OrderItem.objects.create(
+                order=order,
+                product=product,
+                size=item['size'],
+                quantity=item['quantity'],
+                price=product.price,
+            )
+        try:
+            payment_fields = create_payfast_fields(order)
+        except PayFastConfigurationError as error:
+            raise CheckoutError(str(error), 503) from error
+
+        for product_id, quantity in requested_by_product.items():
+            product = products[product_id]
+            product.stock -= quantity
+            product.save(update_fields=['stock'])
+
+    cart.clear()
+    return order, payment_fields
+
+
 @require_POST
 def order_create_api(request):
     data = _read_json_object(request)
     if data is None:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
-    if data.get('payment_mode') != 'demo':
-        return JsonResponse(
-            {'error': 'Only simulated demo payments are available; no real charge is made.'},
-            status=400,
-        )
 
     fields = ('full_name', 'email', 'address', 'city', 'postal_code')
     details = {
@@ -395,6 +484,7 @@ def order_create_api(request):
         if isinstance(data.get(field, ''), str) else ''
         for field in fields
     }
+    details['email'] = details['email'].lower()
     details['phone'] = (
         data.get('phone', '').strip()
         if isinstance(data.get('phone', ''), str) else ''
@@ -412,65 +502,16 @@ def order_create_api(request):
     if errors:
         return JsonResponse({'errors': errors}, status=400)
 
-    cart = Cart(request)
-    items = list(cart)
-    if not items:
-        return JsonResponse({'error': 'Your cart is empty'}, status=400)
+    try:
+        order, payment_fields = _create_order_from_cart(request, details)
+    except CheckoutError as error:
+        return JsonResponse({'error': error.message}, status=error.status)
 
-    requested_by_product = {}
-    for item in items:
-        requested_by_product[item['product_id']] = (
-            requested_by_product.get(item['product_id'], 0) + item['quantity']
-        )
-
-    with transaction.atomic():
-        products = Product.objects.select_for_update().filter(
-            pk__in=requested_by_product
-        ).in_bulk()
-        if len(products) != len(requested_by_product):
-            return JsonResponse({'error': 'A cart product is no longer available'}, status=409)
-        for product_id, quantity in requested_by_product.items():
-            if products[product_id].stock < quantity:
-                return JsonResponse(
-                    {'error': f'{products[product_id].name} does not have enough stock'},
-                    status=409,
-                )
-
-        total = sum(
-            (products[item['product_id']].price * item['quantity'] for item in items),
-            Decimal('0'),
-        )
-        order = Order.objects.create(
-            **details,
-            user=request.user if request.user.is_authenticated else None,
-            total=total,
-            status='pending',
-            payment_status='simulated',
-        )
-        for item in items:
-            product = products[item['product_id']]
-            OrderItem.objects.create(
-                order=order,
-                product=product,
-                size=item['size'],
-                quantity=item['quantity'],
-                price=product.price,
-            )
-        for product_id, quantity in requested_by_product.items():
-            product = products[product_id]
-            product.stock -= quantity
-            product.save(update_fields=['stock'])
-
-    cart.clear()
     return JsonResponse({
-        'order': {
-            'id': f'#KV-{order.pk}',
-            'date': order.created_at.strftime('%b %d, %Y'),
-            'total': str(order.total),
-            'status': 'Processing',
-            'payment_status': order.payment_status,
-            'customer': order.full_name,
-            'items': sum(item['quantity'] for item in items),
+        'order': _account_order_data(order),
+        'payment': {
+            'url': settings.PAYFAST_PROCESS_URL,
+            'fields': payment_fields,
         },
     }, status=201)
 
@@ -482,25 +523,24 @@ def checkout(request):
         return redirect('shop:cart')
 
     if request.method == 'POST':
-        full_name = request.POST.get('full_name', '').strip()
-        email = request.POST.get('email', '').strip()
-        phone = request.POST.get('phone', '').strip()
-        address = request.POST.get('address', '').strip()
-        city = request.POST.get('city', '').strip()
-        postal_code = request.POST.get('postal_code', '').strip()
-
-        errors = []
-        if not full_name:
-            errors.append('Full name is required.')
-        if not email:
-            errors.append('Email is required.')
-        if not address:
-            errors.append('Address is required.')
-        if not city:
-            errors.append('City is required.')
-        if not postal_code:
-            errors.append('Postal code is required.')
-
+        details = {
+            'full_name': request.POST.get('full_name', '').strip(),
+            'email': request.POST.get('email', '').strip().lower(),
+            'phone': request.POST.get('phone', '').strip(),
+            'address': request.POST.get('address', '').strip(),
+            'city': request.POST.get('city', '').strip(),
+            'postal_code': request.POST.get('postal_code', '').strip(),
+        }
+        errors = [
+            f'{field.replace("_", " ").capitalize()} is required.'
+            for field in ('full_name', 'email', 'address', 'city', 'postal_code')
+            if not details[field]
+        ]
+        if details['email']:
+            try:
+                validate_email(details['email'])
+            except ValidationError:
+                errors.append('Enter a valid email address.')
         if errors:
             return render(request, 'shop/checkout.html', {
                 'cart_items': items,
@@ -509,27 +549,20 @@ def checkout(request):
                 'form': request.POST,
             })
 
-        order = Order.objects.create(
-            full_name=full_name,
-            email=email,
-            phone=phone,
-            address=address,
-            city=city,
-            postal_code=postal_code,
-            user=request.user if request.user.is_authenticated else None,
-            total=cart.total or Decimal('0'),
-            status='pending',
-        )
-        for item in items:
-            OrderItem.objects.create(
-                order=order,
-                product=item['product'],
-                size=item['size'],
-                quantity=item['quantity'],
-                price=item['price'],
-            )
-        cart.clear()
-        return render(request, 'shop/order_success.html', {'order': order})
+        try:
+            order, payment_fields = _create_order_from_cart(request, details)
+        except CheckoutError as error:
+            return render(request, 'shop/checkout.html', {
+                'cart_items': items,
+                'cart_total': cart.total,
+                'errors': [error.message],
+                'form': request.POST,
+            }, status=error.status)
+        return render(request, 'shop/payfast_redirect.html', {
+            'payment_url': settings.PAYFAST_PROCESS_URL,
+            'payment_fields': payment_fields,
+            'order': order,
+        })
 
     return render(request, 'shop/checkout.html', {
         'cart_items': items,
@@ -537,3 +570,83 @@ def checkout(request):
         'errors': [],
         'form': {},
     })
+
+
+def _payment_confirmation_message(order):
+    lines = [
+        f'- {item.product.name} (size {item.size}) x{item.quantity}: '
+        f'R {item.subtotal:.2f}'
+        for item in order.items.select_related('product')
+    ]
+    return '\n'.join([
+        f'Payment confirmed for order #{order.order_number}.',
+        '',
+        'Items:',
+        *lines,
+        '',
+        f'Total: R {order.total:.2f}',
+        'Payment status: Paid',
+    ])
+
+
+@csrf_exempt
+@require_POST
+def payfast_itn(request):
+    data = request.POST.dict()
+    try:
+        valid = validate_payfast_itn(data)
+    except PayFastValidationUnavailable:
+        return HttpResponse('PayFast validation temporarily unavailable', status=503)
+    if not valid:
+        return HttpResponseForbidden('Invalid PayFast notification')
+
+    if data.get('merchant_id') != settings.PAYFAST_MERCHANT_ID:
+        return HttpResponseForbidden('Unexpected PayFast merchant')
+
+    order_prefix, separator, order_id = data.get('m_payment_id', '').partition('-')
+    if (
+        order_prefix != 'KV'
+        or not separator
+        or not order_id.isdigit()
+        or len(order_id) > 19
+    ):
+        return HttpResponseBadRequest('Invalid order number')
+    try:
+        order = Order.objects.get(pk=int(order_id))
+    except Order.DoesNotExist:
+        return HttpResponseBadRequest('Order not found')
+    if data.get('m_payment_id') != order.order_number:
+        return HttpResponseBadRequest('Order number does not match')
+
+    try:
+        amount_gross = Decimal(data.get('amount_gross', ''))
+    except InvalidOperation:
+        return HttpResponseBadRequest('Invalid payment amount')
+    if not amount_gross.is_finite() or amount_gross != order.total:
+        return HttpResponseBadRequest('Payment amount does not match')
+    if data.get('payment_status') != 'COMPLETE':
+        return HttpResponse('Notification received')
+
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.payment_status != 'paid':
+            order.payment_status = 'paid'
+            order.status = 'paid'
+        if not order.confirmation_email_sent:
+            sent_count = send_mail(
+                subject=f'Payment confirmed for order #{order.order_number}',
+                message=_payment_confirmation_message(order),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[order.email],
+                fail_silently=False,
+            )
+            if sent_count != 1:
+                raise RuntimeError('Payment confirmation email was not accepted for delivery.')
+            order.confirmation_email_sent = True
+        order.save(update_fields=[
+            'payment_status',
+            'status',
+            'confirmation_email_sent',
+        ])
+
+    return HttpResponse('OK')

@@ -25,7 +25,14 @@ export type Order = {
   status: "Processing" | "Packed" | "Shipped" | "Delivered" | "Cancelled";
   customer: string;
   items: number;
-  paymentStatus?: "unpaid" | "simulated";
+  paymentStatus?: "unpaid" | "pending" | "paid" | "simulated";
+  lineItems: Array<{
+    name: string;
+    size: string;
+    quantity: number;
+    price: string;
+    subtotal: string;
+  }>;
 };
 
 export type User = {
@@ -271,7 +278,18 @@ function AccountView({ user, setUser, orders, setOrders, accountLoadError, openA
               <div className="border-b border-black/15 p-6"><h3 className="font-display text-2xl font-bold uppercase">Order history & tracking</h3></div>
               {userOrders.length ? userOrders.map((order) => (
                 <div key={order.id} className="flex flex-col justify-between gap-5 border-b border-black/10 p-6 last:border-0 sm:flex-row sm:items-center">
-                  <div><p className="font-display text-lg font-bold">{order.id}</p><p className="mt-1 text-xs text-black/50">{order.date} · {order.items} items · {formatRand(order.total)}</p></div>
+                  <div>
+                    <p className="font-display text-lg font-bold">{order.id}</p>
+                    <p className="mt-1 text-xs text-black/50">{order.date} · {order.items} items · {formatRand(order.total)}</p>
+                    <p className="mt-1 text-xs text-black/50">Payment: {order.paymentStatus?.toUpperCase() ?? "UNPAID"}</p>
+                    <ul className="mt-3 space-y-1 text-xs text-black/65">
+                      {order.lineItems.map((item, index) => (
+                        <li key={`${item.name}-${item.size}-${index}`}>
+                          {item.name} · {item.size} · Qty {item.quantity}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   <div className="min-w-56">
                   <div className="mb-2 flex justify-between text-[10px] font-bold uppercase tracking-wider"><span>{order.status}</span><span>{orderProgress(order.status)}%</span></div>
                   <div className="h-1 bg-black/10"><div className="h-full bg-black" style={{ width: `${orderProgress(order.status)}%` }} /></div>

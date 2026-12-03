@@ -15,6 +15,7 @@ urlpatterns = [
     path('api/cart/update/', views.cart_update, name='cart_update'),
     path('api/cart/remove/', views.cart_remove, name='cart_remove'),
     path('api/orders/', views.order_create_api, name='order_create_api'),
+    path('api/payments/payfast/itn/', views.payfast_itn, name='payfast_itn'),
     path('api/account/', views.account_api, name='account_api'),
     path('api/account/register/', views.account_register_api, name='account_register_api'),
     path('api/account/login/', views.account_login_api, name='account_login_api'),

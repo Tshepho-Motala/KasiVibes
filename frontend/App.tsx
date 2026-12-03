@@ -183,21 +183,27 @@ export default function App() {
     }
   };
 
-  const simulatePayment = async () => {
+  const beginSecurePayment = async () => {
     if (!checkoutDetails) return;
     setIsCheckingOut(true);
     try {
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 700));
-      const order = await createOrder(checkoutDetails);
+      const { order, payment } = await createOrder(checkoutDetails);
       setOrders((current) => [order, ...current]);
-      setCart([]);
-      setCheckout(false);
-      setCheckoutStep("delivery");
-      setCheckoutDetails(null);
-      setCartOpen(false);
-      showNotice(`Demo payment complete — no charge. ${order.id} is pending.`);
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = payment.url;
+      form.hidden = true;
+      for (const [name, value] of Object.entries(payment.fields)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : "Could not complete the demo payment.");
+      showNotice(error instanceof Error ? error.message : "Could not start secure checkout.");
     } finally {
       setIsCheckingOut(false);
     }
@@ -527,7 +533,7 @@ export default function App() {
                   });
                   setCheckoutStep("payment");
                 }}>
-                  <p className="mb-6 text-sm leading-6 text-black/55">Enter your delivery details, then continue to the simulated payment step. Nothing will be charged.</p>
+                  <p className="mb-6 text-sm leading-6 text-black/55">Enter your delivery details, then continue to PayFast to complete your secure payment.</p>
                   <div className="space-y-4">
                     {[
                       { label: "Full name", name: "full_name", type: "text", required: true },
@@ -544,17 +550,17 @@ export default function App() {
                     ))}
                   </div>
                   <button className="mt-auto w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white hover:bg-[#d8ff3e] hover:text-black">
-                    Continue to demo payment — {formatRand(subtotal)}
+                    Continue to secure payment — {formatRand(subtotal)}
                   </button>
                 </form>
               ) : (
                 <div className="mt-8 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-black/45">Payment / Prototype</p>
-                  <h3 className="font-display mt-2 text-3xl font-black uppercase">Demo checkout</h3>
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-black/45">Secure payment</p>
+                  <h3 className="font-display mt-2 text-3xl font-black uppercase">Pay with PayFast</h3>
                   <div className="mt-6 border border-[#8da31a] bg-[#d8ff3e]/30 p-4" role="note">
-                    <p className="text-xs font-black uppercase tracking-[0.12em]">Simulated payment only</p>
+                    <p className="text-xs font-black uppercase tracking-[0.12em]">Secure hosted checkout</p>
                     <p className="mt-2 text-sm leading-6 text-black/65">
-                      No card details are requested or stored. This demo does not contact a payment provider or charge money.
+                      You’ll complete payment on PayFast. This store does not collect or store your card details.
                     </p>
                   </div>
                   <div className="mt-6 border-y border-black/15 py-5 text-sm">
@@ -568,8 +574,8 @@ export default function App() {
                   <button type="button" onClick={() => setCheckoutStep("delivery")} className="mt-5 text-xs font-bold uppercase tracking-[0.14em] underline">
                     Back to delivery details
                   </button>
-                  <button type="button" disabled={isCheckingOut} onClick={() => void simulatePayment()} className="mt-auto w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white hover:bg-[#d8ff3e] hover:text-black disabled:opacity-50">
-                    {isCheckingOut ? "Simulating payment…" : `Simulate payment — ${formatRand(subtotal)}`}
+                  <button type="button" disabled={isCheckingOut} onClick={() => void beginSecurePayment()} className="mt-auto w-full bg-black py-4 text-xs font-bold uppercase tracking-[0.15em] text-white hover:bg-[#d8ff3e] hover:text-black disabled:opacity-50">
+                    {isCheckingOut ? "Preparing PayFast…" : `Pay securely — ${formatRand(subtotal)}`}
                   </button>
                 </div>
               )

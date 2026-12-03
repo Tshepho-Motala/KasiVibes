@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block title %}Secure payment{% endblock %}
+
+{% block content %}
+<section class="section">
+  <h1>Continue to secure payment</h1>
+  <p>Order #{{ order.order_number }} is ready. You will be redirected to PayFast.</p>
+  <form method="post" action="{{ payment_url }}">
+    {% for name, value in payment_fields.items %}
+      <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    <button class="btn btn-primary" type="submit">Continue to PayFast</button>
+  </form>
+</section>
+{% endblock %}
