@@ -52,6 +52,7 @@ function Icon({
 }
 
 export default function App() {
+  const currentYear = new Date().getFullYear();
   const [products, setProducts] = useState<Product[]>([]);
   const [activeCategory, setActiveCategory] = useState("All");
   const [sizeFilter, setSizeFilter] = useState("All sizes");
@@ -284,7 +285,7 @@ export default function App() {
         <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/15 to-transparent" />
         <div className="relative mx-auto flex min-h-[670px] max-w-[1440px] flex-col justify-end px-5 pb-14 md:px-10 md:pb-20">
           <p className="mb-4 flex items-center gap-3 text-xs font-bold uppercase tracking-[0.22em]">
-            <span className="h-px w-10 bg-[#d8ff3e]" /> Spring / Summer 2025
+            <span className="h-px w-10 bg-[#d8ff3e]" /> Spring / Summer {currentYear}
           </p>
           <h1 className="font-display max-w-4xl text-[clamp(4.5rem,12vw,10.5rem)] font-black uppercase leading-[0.76] tracking-[-0.075em]">
             Own the <span className="text-[#d8ff3e]">streets.</span>
@@ -310,7 +311,7 @@ export default function App() {
       <section id="shop" className="mx-auto max-w-[1440px] px-5 py-20 md:px-10 md:py-28">
         <div className="mb-12 flex flex-col justify-between gap-8 md:flex-row md:items-end">
           <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-black/50">Drop 02 / 2025</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-black/50">Drop 02 / {currentYear}</p>
             <h2 className="font-display text-5xl font-black uppercase tracking-[-0.055em] md:text-7xl">
               Latest pieces
             </h2>
@@ -480,7 +481,7 @@ export default function App() {
             ))}
           </div>
           <div className="flex flex-col justify-between gap-3 pt-6 text-[10px] font-semibold uppercase tracking-[0.12em] text-black/45 sm:flex-row">
-            <p>© 2025 Kasi Vibes. All rights reserved.</p>
+            <p>© {currentYear} Kasi Vibes. All rights reserved.</p>
             <p>Demo payment simulation only / No real charges</p>
           </div>
         </div>
